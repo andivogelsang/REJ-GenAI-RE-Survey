@@ -13,9 +13,13 @@ so round 1 vs. round 2 stays distinguishable without changing what a color
 means.
 """
 
+import textwrap
+
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from matplotlib import transforms
+from matplotlib.legend_handler import HandlerTuple
 from matplotlib.patches import Patch
 
 from . import labels, style
@@ -72,9 +76,6 @@ def _round_style(round_label: str, n_rounds: int) -> dict:
 # caption regardless of whether anything reached significance.
 # ---------------------------------------------------------------------------
 
-_SIGNIFICANCE_CAPTION = '* significant difference vs. the other round (q < 0.05, FDR-corrected within family)'
-
-
 def _mark_significant(label: str, item: str, significant_items: set[str] | None) -> str:
     if significant_items is not None and item in significant_items:
         return f"{label} *"
@@ -82,23 +83,70 @@ def _mark_significant(label: str, item: str, significant_items: set[str] | None)
 
 
 def _finalize_significance_marks(ax, item_order: list[str], significant_items: set[str] | None) -> None:
-    """Bold the y-tick labels already suffixed via `_mark_significant`, and
-    add a caption explaining the convention. No-op if significance wasn't
-    computed for this chart.
+    """Bold the y-tick labels already suffixed via `_mark_significant`.
+    No-op if significance wasn't computed for this chart.
 
-    The caption is appended to the xlabel (as a second line) rather than
-    placed as a floating `ax.text` annotation below the axes — a floating
-    annotation's position is in axes-fraction coordinates and isn't reliably
-    accounted for by `tight_layout`/`bbox_inches="tight"`, so it tended to
-    collide with the xlabel itself. A multi-line xlabel is laid out and
-    measured by matplotlib like any other label, so it can't overlap.
+    The convention itself (bold + trailing * = q < 0.05, FDR-corrected within
+    family) is explained in the paper's figure captions rather than in an
+    extra line under every chart, which cost height and — being the widest
+    text element — often set the figure width.
     """
     if significant_items is None:
         return
     for text, item in zip(ax.get_yticklabels(), item_order):
         if item in significant_items:
             text.set_fontweight('bold')
-    ax.set_xlabel(f"{ax.get_xlabel()}\n{_SIGNIFICANCE_CAPTION}")
+
+
+# ---------------------------------------------------------------------------
+# Layout helpers for comparison (multi-round) charts, which are drawn at the
+# paper's text width (see style.PAPER_TEXT_WIDTH).
+# ---------------------------------------------------------------------------
+
+def _comparison_figure(n_rows: int, width: float | None = None,
+                       per_row: float = style.COMPARISON_PER_ROW_HEIGHT):
+    # Constrained layout keeps tick labels, legend and n column inside the
+    # requested canvas, so the saved PDF really is `width` wide and LaTeX
+    # doesn't rescale it.
+    return plt.subplots(
+        figsize=(width or style.PAPER_TEXT_WIDTH, style.comparison_figure_height(n_rows, per_row)),
+        layout='constrained',
+    )
+
+
+def _wrap(label: str, width: int = style.COMPARISON_LABEL_WRAP) -> str:
+    return textwrap.fill(label, width=width, break_on_hyphens=False)
+
+
+def _set_wrapped_yticklabels(ax, labels_: list[str]) -> None:
+    ax.set_yticklabels(labels_)
+    # Tighter line spacing and true vertical centering, so a two-line label
+    # stays within its row band instead of drifting into the next one.
+    for text in ax.get_yticklabels():
+        text.set_linespacing(1.0)
+        text.set_verticalalignment('center')
+
+
+_N_COLUMN_STYLE = dict(fontsize=6.5, color='0.3')
+
+# Narrower swatches/gaps than matplotlib's defaults, so a one-row legend
+# fits inside the text width.
+_COMPACT_LEGEND = dict(handlelength=1.5, handletextpad=0.4, columnspacing=0.8)
+
+
+def _annotate_n_column(ax, y_by_round: list, n_text_by_round: list, header: str) -> None:
+    """Per-bar sample sizes in a narrow column right of the axes.
+
+    Replaces the old "(Round 1 n=.., Round 2 n=..)" tick-label suffix, which
+    made the labels several times wider than the bars. Each number sits level
+    with its own round's sub-bar, so the round is identified by position.
+    """
+    trans = transforms.blended_transform_factory(ax.transAxes, ax.transData)
+    for ys, texts in zip(y_by_round, n_text_by_round):
+        for y, text in zip(ys, texts):
+            ax.text(1.015, y, text, transform=trans, ha='left', va='center', clip_on=False, **_N_COLUMN_STYLE)
+    ax.annotate(header, xy=(1.015, 1.0), xycoords='axes fraction', xytext=(0, 2),
+                textcoords='offset points', ha='left', va='bottom', **_N_COLUMN_STYLE)
 
 
 # ---------------------------------------------------------------------------
@@ -173,6 +221,7 @@ def plot_stacked_percentage_barh(
     savepath: str,
     xlabel: str = 'Percentage of Respondents',
     significant_items: set[str] | None = None,
+    width: float | None = None,
 ):
     if len(rounds) == 1:
         _, df = rounds[0]
@@ -185,8 +234,7 @@ def plot_stacked_percentage_barh(
         item_order += [item for item in df.index if item not in item_order]
     n_tasks = len(item_order)
 
-    fig_height = style.figure_height_for_rows(n_tasks)
-    fig, ax = plt.subplots(figsize=(12, fig_height))
+    fig, ax = _comparison_figure(n_tasks, width)
     base_y = np.arange(n_tasks) * style.ROW_SPACING
     bar_height, offsets = _round_offsets(n_rounds, style.BAR_HEIGHT)
 
@@ -200,22 +248,15 @@ def plot_stacked_percentage_barh(
         for cat, color in zip(categories, colors):
             vals = df[cat].fillna(0.0).to_numpy()
             ax.barh(y_pos, vals, left=left_vals, color=color,
-                    height=bar_height, linewidth=0.8,
+                    height=bar_height, linewidth=0.5,
                     label=(cat if r_idx == 0 else None), **rstyle)
             left_vals += vals
-        round_handles.append(Patch(facecolor='0.6', label=round_label, **rstyle))
+        round_handles.append(Patch(facecolor='0.6', linewidth=0.5, label=round_label, **rstyle))
         for item, n in zip(item_order, df['n']):
             n_by_item[item][round_label] = 0 if pd.isna(n) else int(n)
 
-    y_labels = [
-        _mark_significant(
-            f"{item} (" + ", ".join(f"{rl} n={n_by_item[item].get(rl, 0)}" for rl, _ in rounds) + ")",
-            item, significant_items,
-        )
-        for item in item_order
-    ]
     ax.set_yticks(base_y)
-    ax.set_yticklabels(y_labels)
+    _set_wrapped_yticklabels(ax, [_wrap(_mark_significant(item, item, significant_items)) for item in item_order])
     ax.set_xlabel(xlabel)
     ax.set_xlim(0, 100)
     ax.set_xticks(np.arange(0, 101, 20))
@@ -223,6 +264,12 @@ def plot_stacked_percentage_barh(
     ax.xaxis.grid(True)
     ax.yaxis.grid(False)
     _finalize_significance_marks(ax, item_order, significant_items)
+    _annotate_n_column(
+        ax,
+        [base_y + off for off in offsets],
+        [[str(n_by_item[item].get(rl, 0)) for item in item_order] for rl, _ in rounds],
+        header="n",
+    )
 
     handles, legend_labels = ax.get_legend_handles_labels()
     handles += round_handles
@@ -230,13 +277,14 @@ def plot_stacked_percentage_barh(
     ax.legend(
         handles, legend_labels,
         loc='lower center',
-        bbox_to_anchor=(0.5, 1.10),
+        bbox_to_anchor=(0.5, 1.0),
+        borderaxespad=1.2,
         ncol=min(len(categories) + n_rounds, 4),
         frameon=False,
-        title=None
+        title=None,
+        **_COMPACT_LEGEND,
     )
 
-    plt.tight_layout()
     plt.savefig(savepath, format=savepath.split('.')[-1], bbox_inches="tight")
     plt.show()
 
@@ -308,6 +356,7 @@ def plot_yes_counts_barh(
     label_func,
     savepath: str,
     significant_items: set[str] | None = None,
+    width: float | None = None,
 ):
     if len(rounds) == 1:
         _, df = rounds[0]
@@ -334,11 +383,15 @@ def plot_yes_counts_barh(
         item_order += sorted(extras, key=lambda k: counts[k], reverse=True)
 
     n = len(item_order)
-    fig_height = style.figure_height_for_rows(n)
-    fig, ax = plt.subplots(figsize=(12, fig_height))
-    fig.subplots_adjust(left=0.5, right=0.82)
+    fig, ax = _comparison_figure(n, width, per_row=style.COMPARISON_PER_ROW_HEIGHT_SINGLE_LINE)
     base_y = np.arange(n) * style.ROW_SPACING
     bar_height, offsets = _round_offsets(n_rounds, style.BAR_HEIGHT)
+
+    # These are multi-select shares that rarely exceed ~60%, so a fixed
+    # 0-100 axis left the right half of every chart empty. Cut at the next
+    # multiple of 10 above the largest bar instead.
+    max_pct = max((v for _, counts, _ in per_round for v in counts.values()), default=0.0)
+    x_max = min(100, int(np.ceil((max_pct + 2) / 10.0)) * 10)
 
     round_handles = []
     for r_idx, (round_label, counts, n_responses) in enumerate(per_round):
@@ -346,14 +399,15 @@ def plot_yes_counts_barh(
         y_pos = base_y + offsets[r_idx]
         rstyle = _round_style(round_label, n_rounds)
         ax.barh(y=y_pos, width=values, height=bar_height, color="white",
-                linewidth=0.8, **rstyle)
-        round_handles.append(Patch(facecolor="white", label=f"{round_label} (n={n_responses})", **rstyle))
+                linewidth=0.6, **rstyle)
+        round_handles.append(Patch(facecolor="white", linewidth=0.6, label=f"{round_label} (n={n_responses})", **rstyle))
 
     ax.set_yticks(base_y)
-    ax.set_yticklabels([_mark_significant(item, item, significant_items) for item in item_order])
+    _set_wrapped_yticklabels(ax, [_wrap(_mark_significant(item, item, significant_items), width=48)
+                                  for item in item_order])
     ax.set_xlabel('Percentage of Respondents')
-    ax.set_xlim(0, 100)
-    ax.set_xticks(np.arange(0, 101, 20))
+    ax.set_xlim(0, x_max)
+    ax.set_xticks(np.arange(0, x_max + 1, 10))
     ax.set_ylabel(ylabel)
     ax.legend(handles=round_handles, loc='lower center',
               bbox_to_anchor=(0.5, 1.02), ncol=n_rounds, frameon=False)
@@ -497,7 +551,7 @@ def plot_diverging_usefulness_harmfulness(
     scale1_key: str = "Scale 1",
     scale2_key: str = "Scale 2",
     exclude_value: str = "I don't know",
-    width: float = 14.0,
+    width: float = 14.0,  # single-round only; comparison charts use style.PAPER_TEXT_WIDTH
     show_legend: bool = True,
     savepath: str | None = None,
     significant_use: set[str] | None = None,
@@ -548,9 +602,7 @@ def plot_diverging_usefulness_harmfulness(
             task_order += list(extra_share.sort_values(ascending=False).index)
 
     n_tasks = len(task_order)
-    fig_height = style.figure_height_for_rows(n_tasks)
-    fig, ax = plt.subplots(figsize=(width, fig_height))
-    fig.subplots_adjust(left=0.5, right=0.82)
+    fig, ax = _comparison_figure(n_tasks)
     base_y = np.arange(n_tasks) * style.ROW_SPACING
     bar_height, offsets = _round_offsets(n_rounds, style.BAR_HEIGHT)
 
@@ -565,17 +617,17 @@ def plot_diverging_usefulness_harmfulness(
         for cat, color in zip(USE_CENTER_OUT, use_colors):
             vals = use_df[cat].to_numpy()
             ax.barh(y_pos, -vals, left=-neg_cum, color=color, height=bar_height,
-                    linewidth=0.8, hatch=hatch_use, **rstyle)
+                    linewidth=0.5, hatch=hatch_use, **rstyle)
             neg_cum += vals
 
         pos_cum = np.zeros(n_tasks)
         for cat, color in zip(HARM_CENTER_OUT, harm_colors):
             vals = harm_df[cat].to_numpy()
             ax.barh(y_pos, vals, left=pos_cum, color=color, height=bar_height,
-                    linewidth=0.8, hatch=hatch_harm, **rstyle)
+                    linewidth=0.5, hatch=hatch_harm, **rstyle)
             pos_cum += vals
 
-        round_handles.append(Patch(facecolor='0.8', label=round_label, **rstyle))
+        round_handles.append(Patch(facecolor='0.8', linewidth=0.5, label=round_label, **rstyle))
 
     def _use_harm_suffix(task: str) -> str:
         parts = []
@@ -585,58 +637,61 @@ def plot_diverging_usefulness_harmfulness(
             parts.append('Harmfulness*')
         return f" [{', '.join(parts)}]" if parts else ""
 
-    y_labels = [
-        f"{task} (" + "; ".join(
-            f"{round_label}: use n={use_valid.get(task, 0)}, harm n={harm_valid.get(task, 0)}"
-            for round_label, _, _, use_valid, harm_valid in per_round
-        ) + ")" + _use_harm_suffix(task)
-        for task in task_order
-    ]
     ax.set_yticks(base_y)
-    ax.set_yticklabels(y_labels)
+    _set_wrapped_yticklabels(ax, [_wrap(task + _use_harm_suffix(task)) for task in task_order])
 
     ax.set_xlabel('Percentage of Respondents')
-    ax.axvline(0, linewidth=1.2, color='black')
+    ax.axvline(0, linewidth=1.0, color='black')
     ax.set_xlim(-100, 100)
-    ax.set_xticks(np.arange(-100, 101, 20))
+    ax.set_xticks(np.arange(-100, 101, 25))
     ax.set_xticklabels([str(abs(int(x))) for x in ax.get_xticks()])
     ax.invert_yaxis()
 
-    ax.text(0.01, 1.02, "← Usefulness", transform=ax.transAxes, ha="left", va="bottom")
-    ax.text(0.99, 1.02, "Harmfulness →", transform=ax.transAxes, ha="right", va="bottom")
+    for x, ha, text in [(0.0, "left", "← Usefulness"), (1.0, "right", "Harmfulness →")]:
+        ax.annotate(text, xy=(x, 1.0), xycoords="axes fraction", xytext=(0, 2),
+                    textcoords="offset points", ha=ha, va="bottom")
 
     ax.xaxis.grid(True)
     ax.yaxis.grid(False)
+
+    # Per-sub-bar sample sizes (usefulness / harmfulness answers excluding
+    # "I don't know"), in a column right of the axes instead of in the label.
+    _annotate_n_column(
+        ax,
+        [base_y + off for off in offsets],
+        [[f"{use_valid.get(t, 0)}/{harm_valid.get(t, 0)}" for t in task_order]
+         for _, _, _, use_valid, harm_valid in per_round],
+        header="n (U/H)",
+    )
 
     if significant_use is not None or significant_harm is not None:
         sig_either = (significant_use or set()) | (significant_harm or set())
         for text, task in zip(ax.get_yticklabels(), task_order):
             if task in sig_either:
                 text.set_fontweight('bold')
-        # Appended to the xlabel (not a floating ax.text annotation) so it's
-        # laid out and measured like any other label instead of risking
-        # overlap with the xlabel itself — see _finalize_significance_marks.
-        ax.set_xlabel(f"{ax.get_xlabel()}\n{_SIGNIFICANCE_CAPTION}")
 
     if show_legend:
-        use_handles = [
-            Patch(facecolor=c, edgecolor='black', linewidth=0.8, hatch=hatch_use, label=f"Usefulness: {l}")
-            for l, c in zip(USE_CENTER_OUT, use_colors)
+        # One entry per scale level showing the usefulness and harmfulness
+        # swatch side by side: 5 + rounds entries fit on a single row,
+        # instead of 12 "Usefulness: …"/"Harmfulness: …" entries over 6 rows.
+        level_names = ['Not at all', 'Slightly', 'Moderately', 'Very', 'Extremely']
+        level_handles = [
+            (Patch(facecolor=uc, edgecolor='black', linewidth=0.5, hatch=hatch_use),
+             Patch(facecolor=hc, edgecolor='black', linewidth=0.5, hatch=hatch_harm))
+            for uc, hc in zip(use_colors, harm_colors)
         ]
-        harm_handles = [
-            Patch(facecolor=c, edgecolor='black', linewidth=0.8, hatch=hatch_harm, label=f"Harmfulness: {l}")
-            for l, c in zip(HARM_CENTER_OUT, harm_colors)
-        ]
-        legend_handles = use_handles + harm_handles + round_handles
-        ax.legend(
-            legend_handles,
-            [h.get_label() for h in legend_handles],
-            loc='lower center',
-            bbox_to_anchor=(0.5, 1.14),
-            ncol=2,
+        # Figure-level ("outside") legend: centered on the whole figure and
+        # reserved space by constrained layout, so it can't spill past the
+        # text width the way an axes-anchored one did.
+        fig.legend(
+            level_handles + round_handles,
+            level_names + [h.get_label() for h in round_handles],
+            handler_map={tuple: HandlerTuple(ndivide=None, pad=0.0)},
+            loc='outside upper center',
+            ncol=len(level_handles) + len(round_handles),
             frameon=False,
             title=None,
-            fontsize=9,
+            **_COMPACT_LEGEND,
         )
 
     if savepath:

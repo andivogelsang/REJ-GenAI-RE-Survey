@@ -918,7 +918,9 @@ def generate_comparison_report(
 ) -> dict:
     outdir = Path(outdir)
     outdir.mkdir(parents=True, exist_ok=True)
-    style.apply_paper_style()
+    # Fonts sized for 1:1 inclusion at the journal's text width — see
+    # style.PAPER_TEXT_WIDTH.
+    style.apply_paper_style(**style.COMPARISON_FONT_SIZES)
 
     rounds_of = lambda f: [(round1_label, f(df1)), (round2_label, f(df2))]
 
@@ -1021,7 +1023,6 @@ def generate_comparison_report(
         plotting.plot_diverging_usefulness_harmfulness(
             rounds_of(lambda df, m=phase_marker: _select_phase_block(df, m)),
             savepath=str(outdir / f"{phase_key}_assessment_comparison.pdf"),
-            show_legend=False,
             significant_use=significant_use,
             significant_harm=significant_harm,
         )
@@ -1032,6 +1033,7 @@ def generate_comparison_report(
         categories=['Yes', 'No'],
         colors=[style.COLORS['yes'], style.COLORS['no']],
         savepath=str(outdir / "skills_comparison.pdf"),
+        width=0.7 * style.PAPER_TEXT_WIDTH,  # included at 0.7\linewidth in the paper
         significant_items=_significant_subset(rq4_family, {"Skill set will change"}),
     )
     plotting.plot_yes_counts_barh(

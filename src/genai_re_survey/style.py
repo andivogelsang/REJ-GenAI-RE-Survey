@@ -9,7 +9,8 @@ def apply_paper_style(
     tick_size=12,
     legend_size=12,
     edge_lw=0.8,
-    grid_alpha=0.15
+    grid_alpha=0.15,
+    hatch_lw=1.0,
 ):
     mpl.rcParams.update({
         "font.family": font_family,
@@ -25,6 +26,7 @@ def apply_paper_style(
         "xtick.direction": "out",
         "ytick.direction": "out",
         "grid.alpha": grid_alpha,
+        "hatch.linewidth": hatch_lw,
         "savefig.bbox": "tight",
     })
 
@@ -40,6 +42,36 @@ def figure_height_for_rows(n_rows: int,
                            per_row: float = PER_TASK_HEIGHT,
                            min_height: float = MIN_FIG_HEIGHT) -> float:
     return max(min_height, n_rows * per_row)
+
+
+# --- Comparison (journal) figures ---
+# Drawn at the journal's actual text width (sn-jnl: \textwidth = 372pt) so
+# LaTeX includes them at ~1:1 scale and fonts print at their nominal size.
+# The older 12-14in canvases were shrunk to ~37% on the page, which left the
+# bars tiny next to the long tick labels.
+PAPER_TEXT_WIDTH = 372 / 72.27  # inches
+
+COMPARISON_FONT_SIZES = dict(
+    title_size=9,
+    label_size=8.5,
+    tick_size=8,
+    legend_size=7.5,
+    hatch_lw=0.4,
+)
+
+COMPARISON_PER_ROW_HEIGHT = 0.30
+# Charts whose labels fit on one line (prevention, threats, training) can pack
+# rows tighter; threats alone has 16 rows.
+COMPARISON_PER_ROW_HEIGHT_SINGLE_LINE = 0.24
+COMPARISON_FIXED_HEIGHT   = 0.75   # x-axis, legend, header annotations
+COMPARISON_MIN_HEIGHT     = 1.5
+
+# Tick labels longer than this (characters) are wrapped onto several lines.
+COMPARISON_LABEL_WRAP = 36
+
+
+def comparison_figure_height(n_rows: int, per_row: float = COMPARISON_PER_ROW_HEIGHT) -> float:
+    return max(COMPARISON_MIN_HEIGHT, n_rows * per_row + COMPARISON_FIXED_HEIGHT)
 
 
 # --- Shared color choices (color-blind & print friendly) ---
