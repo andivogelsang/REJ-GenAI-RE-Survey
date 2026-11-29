@@ -59,15 +59,17 @@ COMPARISON_FONT_SIZES = dict(
     hatch_lw=0.4,
 )
 
-COMPARISON_PER_ROW_HEIGHT = 0.30
-# Charts whose labels fit on one line (prevention, threats, training) can pack
-# rows tighter; threats alone has 16 rows.
-COMPARISON_PER_ROW_HEIGHT_SINGLE_LINE = 0.24
+# One row height for every comparison chart, so bar thickness and row
+# spacing are identical across the yes/no, multi-select and diverging
+# figures.
+COMPARISON_PER_ROW_HEIGHT = 0.27
 COMPARISON_FIXED_HEIGHT   = 0.75   # x-axis, legend, header annotations
-COMPARISON_MIN_HEIGHT     = 1.5
+# Low enough that a one-row chart (skills) is not stretched: its row band
+# should be as tall as a row in every other comparison figure.
+COMPARISON_MIN_HEIGHT     = 1.0
 
 # Tick labels longer than this (characters) are wrapped onto several lines.
-COMPARISON_LABEL_WRAP = 36
+COMPARISON_LABEL_WRAP = 38
 
 
 def comparison_figure_height(n_rows: int, per_row: float = COMPARISON_PER_ROW_HEIGHT) -> float:
@@ -91,6 +93,10 @@ COLORS = {
     "frequency_purples": ["#F2F0F7", "#CBC9E2", "#9E9AC8", "#756BB1", "#54278F"],
     # Catch-all category (e.g. tool-usage frequency's free-text "Other").
     "neutral_other": "#999999",
+
+    # Round 1 / Round 2 legend swatches of every comparison chart. Neutral,
+    # because they encode only the round, not an answer category.
+    "round_swatch": "#808080",
 
     # Ordered scale (low -> high) for the RE-discipline self-assessed
     # experience chart (No Experience -> Beginner -> ... -> Expert). Distinct

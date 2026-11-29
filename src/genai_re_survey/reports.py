@@ -909,6 +909,12 @@ def generate_round_report(df: pd.DataFrame, round_name: str, outdir: str | Path)
     print_qualitative_comments(df, round_name)
 
 
+# The four multi-select RQ figures in the paper (prevention, threats,
+# training interest/format) share one x-axis so bar lengths compare
+# across figures.
+RQ_MULTISELECT_X_MAX = 60
+
+
 def generate_comparison_report(
     df1: pd.DataFrame,
     df2: pd.DataFrame,
@@ -1006,14 +1012,16 @@ def generate_comparison_report(
     )
     plotting.plot_yes_counts_barh(
         rounds_of(_select_prevention_block),
-        ylabel="Reason",
+        ylabel=None,  # caption names the rows
+        x_max=RQ_MULTISELECT_X_MAX,
         label_func=labels.label_strip_brackets_and_parens,
         savepath=str(outdir / "prevention_comparison.pdf"),
         significant_items=_significant_set(significance['RQ2: Prevention reasons']),
     )
     plotting.plot_yes_counts_barh(
         rounds_of(_select_threats_block),
-        ylabel="Limitation / Threat",
+        ylabel=None,  # caption names the rows
+        x_max=RQ_MULTISELECT_X_MAX,
         label_func=labels.label_strip_brackets_and_parens,
         savepath=str(outdir / "threats_comparison.pdf"),
         significant_items=_significant_set(significance['RQ2: Perceived threats']),
@@ -1033,19 +1041,22 @@ def generate_comparison_report(
         categories=['Yes', 'No'],
         colors=[style.COLORS['yes'], style.COLORS['no']],
         savepath=str(outdir / "skills_comparison.pdf"),
-        width=0.7 * style.PAPER_TEXT_WIDTH,  # included at 0.7\linewidth in the paper
         significant_items=_significant_subset(rq4_family, {"Skill set will change"}),
     )
     plotting.plot_yes_counts_barh(
         rounds_of(_select_training_interest_block),
-        ylabel="Training Interest",
-        label_func=labels.label_from_brackets,
+        ylabel=None,  # caption names the rows
+        x_max=RQ_MULTISELECT_X_MAX,
+        # Every option starts with "AI-supported"; the caption says so, and
+        # the prefix pushed the longest label onto a third line.
+        label_func=lambda col: labels.label_from_brackets(col).removeprefix("AI-supported ").strip(),
         savepath=str(outdir / "training_interest_comparison.pdf"),
         significant_items=_significant_with_prefix_stripped(rq4_family, "Training interest: "),
     )
     plotting.plot_yes_counts_barh(
         rounds_of(_select_training_format_block),
-        ylabel="Training Format",
+        ylabel=None,  # caption names the rows
+        x_max=RQ_MULTISELECT_X_MAX,
         label_func=labels.label_from_brackets,
         savepath=str(outdir / "training_format_comparison.pdf"),
         significant_items=_significant_with_prefix_stripped(rq4_family, "Training format: "),

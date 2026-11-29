@@ -76,14 +76,14 @@ def _round_style(round_label: str, n_rounds: int) -> dict:
 # caption regardless of whether anything reached significance.
 # ---------------------------------------------------------------------------
 
-def _mark_significant(label: str, item: str, significant_items: set[str] | None) -> str:
+def _significance_marker(item: str, significant_items: set[str] | None) -> str:
     if significant_items is not None and item in significant_items:
-        return f"{label} *"
-    return label
+        return "*"
+    return ""
 
 
 def _finalize_significance_marks(ax, item_order: list[str], significant_items: set[str] | None) -> None:
-    """Bold the y-tick labels already suffixed via `_mark_significant`.
+    """Bold the y-tick labels already suffixed via `_significance_marker`.
     No-op if significance wasn't computed for this chart.
 
     The convention itself (bold + trailing * = q < 0.05, FDR-corrected within
@@ -103,19 +103,66 @@ def _finalize_significance_marks(ax, item_order: list[str], significant_items: s
 # paper's text width (see style.PAPER_TEXT_WIDTH).
 # ---------------------------------------------------------------------------
 
-def _comparison_figure(n_rows: int, width: float | None = None,
-                       per_row: float = style.COMPARISON_PER_ROW_HEIGHT):
+# Conventions shared by *all* comparison charts, so the yes/no, multi-select
+# and diverging figures read the same way:
+#   - rows run top-down in reading order (largest / first item at the top);
+#   - within a row, Round 1 sits above Round 2;
+#   - Round 1 is solid, Round 2 the same color lighter with a dashed edge;
+#   - per-bar n in a column right of the axes;
+#   - significant items: bold label with a trailing marker;
+#   - one-row legend centered on the figure, above the plot.
+
+def _comparison_figure(n_rows: int, width: float | None = None):
     # Constrained layout keeps tick labels, legend and n column inside the
     # requested canvas, so the saved PDF really is `width` wide and LaTeX
     # doesn't rescale it.
     return plt.subplots(
-        figsize=(width or style.PAPER_TEXT_WIDTH, style.comparison_figure_height(n_rows, per_row)),
+        figsize=(width or style.PAPER_TEXT_WIDTH, style.comparison_figure_height(n_rows)),
         layout='constrained',
     )
 
 
 def _wrap(label: str, width: int = style.COMPARISON_LABEL_WRAP) -> str:
     return textwrap.fill(label, width=width, break_on_hyphens=False)
+
+
+def _tick_label(item: str, marker: str = "") -> str:
+    """Wrapped tick label with an optional significance marker appended to
+    its last line, so the marker never forces an extra line on its own."""
+    wrapped = _wrap(item)
+    return f"{wrapped} {marker}" if marker else wrapped
+
+
+# Catch-all answer options are listed last regardless of their share, so
+# they don't interrupt the ranking of the substantive options.
+_CATCH_ALL_PREFIXES = ("other", "i don't see any", "i don’t see any")
+
+
+def _is_catch_all(label: str) -> bool:
+    return label.strip().lower().startswith(_CATCH_ALL_PREFIXES)
+
+
+def _round_legend_handle(round_label: str, rstyle: dict, facecolor: str | None = None) -> Patch:
+    # Neutral gray by default: next to colored category swatches it signals
+    # "this entry encodes the round only". Single-color charts pass their bar
+    # color instead, so the legend shows exactly what the bars look like.
+    return Patch(facecolor=facecolor or style.COLORS["round_swatch"], linewidth=0.5,
+                 label=round_label, **rstyle)
+
+
+def _comparison_legend(fig, handles: list, labels_: list[str], **kwargs) -> None:
+    # Figure-level ("outside") legend: centered on the whole figure and
+    # reserved space by constrained layout, so it can't spill past the
+    # text width the way an axes-anchored one did.
+    fig.legend(
+        handles, labels_,
+        loc='outside upper center',
+        ncol=len(handles),
+        frameon=False,
+        title=None,
+        **_COMPACT_LEGEND,
+        **kwargs,
+    )
 
 
 def _set_wrapped_yticklabels(ax, labels_: list[str]) -> None:
@@ -251,15 +298,17 @@ def plot_stacked_percentage_barh(
                     height=bar_height, linewidth=0.5,
                     label=(cat if r_idx == 0 else None), **rstyle)
             left_vals += vals
-        round_handles.append(Patch(facecolor='0.6', linewidth=0.5, label=round_label, **rstyle))
+        round_handles.append(_round_legend_handle(round_label, rstyle))
         for item, n in zip(item_order, df['n']):
             n_by_item[item][round_label] = 0 if pd.isna(n) else int(n)
 
     ax.set_yticks(base_y)
-    _set_wrapped_yticklabels(ax, [_wrap(_mark_significant(item, item, significant_items)) for item in item_order])
+    _set_wrapped_yticklabels(ax, [_tick_label(item, _significance_marker(item, significant_items))
+                                  for item in item_order])
     ax.set_xlabel(xlabel)
     ax.set_xlim(0, 100)
-    ax.set_xticks(np.arange(0, 101, 20))
+    ax.set_xticks(np.arange(0, 101, 25))
+    ax.invert_yaxis()  # first item and Round 1 on top
 
     ax.xaxis.grid(True)
     ax.yaxis.grid(False)
@@ -274,16 +323,7 @@ def plot_stacked_percentage_barh(
     handles, legend_labels = ax.get_legend_handles_labels()
     handles += round_handles
     legend_labels += [h.get_label() for h in round_handles]
-    ax.legend(
-        handles, legend_labels,
-        loc='lower center',
-        bbox_to_anchor=(0.5, 1.0),
-        borderaxespad=1.2,
-        ncol=min(len(categories) + n_rounds, 4),
-        frameon=False,
-        title=None,
-        **_COMPACT_LEGEND,
-    )
+    _comparison_legend(fig, handles, legend_labels)
 
     plt.savefig(savepath, format=savepath.split('.')[-1], bbox_inches="tight")
     plt.show()
@@ -352,12 +392,17 @@ def _plot_yes_counts_barh_single(
 
 def plot_yes_counts_barh(
     rounds: list[tuple[str, pd.DataFrame]],
-    ylabel: str,
+    ylabel: str | None,
     label_func,
     savepath: str,
     significant_items: set[str] | None = None,
     width: float | None = None,
+    x_max: int | None = None,
 ):
+    """`ylabel` is drawn in comparison charts only when given (the paper's
+    RQ figures pass None and let the caption name the rows). `x_max` fixes
+    the x-axis end so several multi-select figures share one scale; by
+    default it is the next multiple of 10 above the largest bar."""
     if len(rounds) == 1:
         _, df = rounds[0]
         return _plot_yes_counts_barh_single(df, ylabel, label_func, savepath)
@@ -381,40 +426,56 @@ def plot_yes_counts_barh(
     for _, counts, _ in per_round[1:]:
         extras = [k for k in counts if k not in item_order]
         item_order += sorted(extras, key=lambda k: counts[k], reverse=True)
+    # Stable sort: ranking kept, catch-all options moved to the end.
+    item_order.sort(key=_is_catch_all)
 
     n = len(item_order)
-    fig, ax = _comparison_figure(n, width, per_row=style.COMPARISON_PER_ROW_HEIGHT_SINGLE_LINE)
+    fig, ax = _comparison_figure(n, width)
     base_y = np.arange(n) * style.ROW_SPACING
     bar_height, offsets = _round_offsets(n_rounds, style.BAR_HEIGHT)
 
     # These are multi-select shares that rarely exceed ~60%, so a fixed
     # 0-100 axis left the right half of every chart empty. Cut at the next
-    # multiple of 10 above the largest bar instead.
+    # multiple of 10 above the largest bar instead, unless the caller fixes
+    # a shared end.
     max_pct = max((v for _, counts, _ in per_round for v in counts.values()), default=0.0)
-    x_max = min(100, int(np.ceil((max_pct + 2) / 10.0)) * 10)
+    auto_max = min(100, int(np.ceil((max_pct + 2) / 10.0)) * 10)
+    x_max = max(x_max or 0, auto_max)
 
     round_handles = []
     for r_idx, (round_label, counts, n_responses) in enumerate(per_round):
         values = np.array([counts.get(item, 0.0) for item in item_order])
         y_pos = base_y + offsets[r_idx]
         rstyle = _round_style(round_label, n_rounds)
-        ax.barh(y=y_pos, width=values, height=bar_height, color="white",
-                linewidth=0.6, **rstyle)
-        round_handles.append(Patch(facecolor="white", linewidth=0.6, label=f"{round_label} (n={n_responses})", **rstyle))
+        # Same blue as the "Yes" segments of the stacked yes/no charts: both
+        # show the share of respondents answering yes / selecting the option.
+        ax.barh(y=y_pos, width=values, height=bar_height, color=style.COLORS["yes"],
+                linewidth=0.5, **rstyle)
+        round_handles.append(_round_legend_handle(round_label, rstyle, facecolor=style.COLORS["yes"]))
 
     ax.set_yticks(base_y)
-    _set_wrapped_yticklabels(ax, [_wrap(_mark_significant(item, item, significant_items), width=48)
+    _set_wrapped_yticklabels(ax, [_tick_label(item, _significance_marker(item, significant_items))
                                   for item in item_order])
     ax.set_xlabel('Percentage of Respondents')
     ax.set_xlim(0, x_max)
     ax.set_xticks(np.arange(0, x_max + 1, 10))
-    ax.set_ylabel(ylabel)
-    ax.legend(handles=round_handles, loc='lower center',
-              bbox_to_anchor=(0.5, 1.02), ncol=n_rounds, frameon=False)
+    ax.invert_yaxis()  # largest share and Round 1 on top
+    if ylabel:
+        ax.set_ylabel(ylabel)
 
     ax.xaxis.grid(True)
     ax.yaxis.grid(False)
     _finalize_significance_marks(ax, item_order, significant_items)
+    # Multi-select shares are relative to everyone who answered the block,
+    # so n is the same in every row; still shown per bar so all comparison
+    # figures carry n in the same place.
+    _annotate_n_column(
+        ax,
+        [base_y + off for off in offsets],
+        [[str(n_responses)] * n for _, _, n_responses in per_round],
+        header="n",
+    )
+    _comparison_legend(fig, round_handles, [h.get_label() for h in round_handles])
 
     plt.savefig(savepath, format=savepath.split('.')[-1], bbox_inches="tight")
     plt.show()
@@ -566,8 +627,9 @@ def plot_diverging_usefulness_harmfulness(
     n_rounds = len(rounds)
     use_colors = style.COLORS["use_blues"]
     harm_colors = style.COLORS["harm_oranges"]
-    hatch_use = "///"
-    hatch_harm = "..."
+    # No hatching here (unlike the single-round chart): side of the center
+    # line and hue already separate usefulness from harmfulness, and the
+    # round-2 transparency + dashed edge made hatched bars too busy.
 
     per_round = []  # (round_label, use_df, harm_df, use_valid_counts, harm_valid_counts)
     for round_label, df in rounds:
@@ -617,28 +679,30 @@ def plot_diverging_usefulness_harmfulness(
         for cat, color in zip(USE_CENTER_OUT, use_colors):
             vals = use_df[cat].to_numpy()
             ax.barh(y_pos, -vals, left=-neg_cum, color=color, height=bar_height,
-                    linewidth=0.5, hatch=hatch_use, **rstyle)
+                    linewidth=0.5, **rstyle)
             neg_cum += vals
 
         pos_cum = np.zeros(n_tasks)
         for cat, color in zip(HARM_CENTER_OUT, harm_colors):
             vals = harm_df[cat].to_numpy()
             ax.barh(y_pos, vals, left=pos_cum, color=color, height=bar_height,
-                    linewidth=0.5, hatch=hatch_harm, **rstyle)
+                    linewidth=0.5, **rstyle)
             pos_cum += vals
 
-        round_handles.append(Patch(facecolor='0.8', linewidth=0.5, label=round_label, **rstyle))
+        round_handles.append(_round_legend_handle(round_label, rstyle))
 
-    def _use_harm_suffix(task: str) -> str:
+    def _use_harm_marker(task: str) -> str:
+        # Same "bold + trailing *" convention as the other charts, with the
+        # scale that differs: *U (usefulness), *H (harmfulness), *U,H (both).
         parts = []
         if significant_use is not None and task in significant_use:
-            parts.append('Usefulness*')
+            parts.append('U')
         if significant_harm is not None and task in significant_harm:
-            parts.append('Harmfulness*')
-        return f" [{', '.join(parts)}]" if parts else ""
+            parts.append('H')
+        return f"*{','.join(parts)}" if parts else ""
 
     ax.set_yticks(base_y)
-    _set_wrapped_yticklabels(ax, [_wrap(task + _use_harm_suffix(task)) for task in task_order])
+    _set_wrapped_yticklabels(ax, [_tick_label(task, _use_harm_marker(task)) for task in task_order])
 
     ax.set_xlabel('Percentage of Respondents')
     ax.axvline(0, linewidth=1.0, color='black')
@@ -649,7 +713,8 @@ def plot_diverging_usefulness_harmfulness(
 
     for x, ha, text in [(0.0, "left", "← Usefulness"), (1.0, "right", "Harmfulness →")]:
         ax.annotate(text, xy=(x, 1.0), xycoords="axes fraction", xytext=(0, 2),
-                    textcoords="offset points", ha=ha, va="bottom")
+                    textcoords="offset points", ha=ha, va="bottom",
+                    fontsize=plt.rcParams["axes.labelsize"])
 
     ax.xaxis.grid(True)
     ax.yaxis.grid(False)
@@ -676,22 +741,15 @@ def plot_diverging_usefulness_harmfulness(
         # instead of 12 "Usefulness: …"/"Harmfulness: …" entries over 6 rows.
         level_names = ['Not at all', 'Slightly', 'Moderately', 'Very', 'Extremely']
         level_handles = [
-            (Patch(facecolor=uc, edgecolor='black', linewidth=0.5, hatch=hatch_use),
-             Patch(facecolor=hc, edgecolor='black', linewidth=0.5, hatch=hatch_harm))
+            (Patch(facecolor=uc, edgecolor='black', linewidth=0.5),
+             Patch(facecolor=hc, edgecolor='black', linewidth=0.5))
             for uc, hc in zip(use_colors, harm_colors)
         ]
-        # Figure-level ("outside") legend: centered on the whole figure and
-        # reserved space by constrained layout, so it can't spill past the
-        # text width the way an axes-anchored one did.
-        fig.legend(
+        _comparison_legend(
+            fig,
             level_handles + round_handles,
             level_names + [h.get_label() for h in round_handles],
             handler_map={tuple: HandlerTuple(ndivide=None, pad=0.0)},
-            loc='outside upper center',
-            ncol=len(level_handles) + len(round_handles),
-            frameon=False,
-            title=None,
-            **_COMPACT_LEGEND,
         )
 
     if savepath:
