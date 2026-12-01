@@ -631,6 +631,16 @@ def compare_round_significance(df1: pd.DataFrame, df2: pd.DataFrame) -> dict[str
     ]
     results['RQ1: Usage by RE discipline'] = stats.compare_categorical_family(usage_items)
 
+    # How often respondents use GenAI at work: ordinal scale from "Never used"
+    # to "Daily"; free-text "Other" answers have no rank and are excluded.
+    results['RQ1: Usage frequency'] = stats.finalize_family([{
+        'item': 'GenAI Tool Usage Frequency',
+        **stats.mannwhitney_test(
+            df1['genai_tool_usage_frequency'], df2['genai_tool_usage_frequency'],
+            [c for c in FREQUENCY_LABELS if c != 'Other'], exclude_value='Other',
+        ),
+    }])
+
     results['RQ2: Prevention reasons'] = stats.compare_categorical_family(_matched_items(
         df1, list(_select_prevention_block(df1).columns), df2, list(_select_prevention_block(df2).columns),
         labels.label_strip_brackets_and_parens,
@@ -1003,6 +1013,7 @@ def generate_comparison_report(
         categories=FREQUENCY_LABELS,
         colors=style.COLORS['frequency_purples'] + [style.COLORS['neutral_other']],
         savepath=str(outdir / "genai_tool_usage_frequency_comparison.pdf"),
+        significant_items=_significant_set(significance['RQ1: Usage frequency']),
     )
     plotting.plot_stacked_percentage_barh(
         rounds_of(_experience_duration_df),

@@ -113,20 +113,21 @@ between the rounds (`src/genai_re_survey/stats.py` documents the method):
 - Fisher's exact test for Yes/No and multi-select items, with the odds ratio
   as effect size.
 - Mann-Whitney U test for ordinal items (5-point usefulness and harmfulness
-  ratings, experience levels), with the rank-biserial correlation as effect
-  size. "I don't know" answers are excluded.
+  ratings, frequency of GenAI use, experience levels), with the
+  rank-biserial correlation as effect size. "I don't know" answers, and
+  free-text "Other" answers on the frequency question, are excluded.
 - Benjamini-Hochberg false discovery rate correction within each family of
   related items (e.g., all prevention reasons), not across all tests.
 
 Items with q < 0.05 are marked with `*` on the comparison figures.
-`figures/comparison/significance_tests.csv` contains one row per test (168
-tests in 14 families):
+`figures/comparison/significance_tests.csv` contains one row per test (169
+tests in 15 families):
 
 | Column | Meaning |
 |---|---|
 | `family` | group of related items; the FDR correction is applied within it |
 | `item` | answer option or rated task; ratings end in "(Usefulness)" or "(Harmfulness)" |
-| `n1`, `n2` | number of respondents in round 1 / round 2 who answered the item ("I don't know" excluded for ordinal items) |
+| `n1`, `n2` | number of respondents in round 1 / round 2 who answered the item ("I don't know" and "Other" excluded for ordinal items) |
 | `count1`, `count2` | number of respondents who selected the option (Fisher tests only) |
 | `pct1`, `pct2` | `count` as a percentage of `n` (Fisher tests only) |
 | `effect_size` | odds ratio (round 1 vs. round 2; < 1 means the share is higher in round 2) or rank-biserial r (> 0 means higher ratings in round 2) |
