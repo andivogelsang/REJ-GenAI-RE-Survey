@@ -15,7 +15,3 @@
 > **[172]** Specification size (exceeds alowed prompt length by far)
 
 > **[181]** Hallucination in results
-
-## AI-generated summary
-
-Round-1 write-in prevention reasons center on organizational and policy restrictions -- GDPR/privacy concerns, customer- or employer-imposed bans on AI tool use, and slow approval processes -- alongside technical limitations such as prompt/context length limits and a lack of domain-specific knowledge. A few respondents also cited hallucinations and a lack of management awareness of AI's (or RE's) value as barriers.

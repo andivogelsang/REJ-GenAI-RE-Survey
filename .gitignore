@@ -15,3 +15,6 @@ __pycache__/
 
 # macOS
 .DS_Store
+
+# Built review package (tools/build_review_package.py)
+dist/

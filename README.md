@@ -1,119 +1,150 @@
-# GenAI in RE: Survey Analysis
+# GenAI in Requirements Engineering: Two-Round Practitioner Survey
 
-Replication package for *"Opportunities and Limitations of GenAI in RE:
-Viewpoints from Practice — A Replicated Study"*, a journal extension (round 1
-+ round 2 + a round-to-round comparison) of a survey study on Generative AI
-usage in Requirements Engineering, run in collaboration with the IREB
-Special Interest Group on AI & RE (SIG#AIREB). See `CITATION.cff` for the
-current citation; it will be updated with venue/DOI once the journal article
-is accepted.
+Replication package for the journal article *"From Whether to How: A
+Replication Study on GenAI in Requirements Engineering Practice"*. The article
+replicates a practitioner survey on the use of generative AI (GenAI) in
+requirements engineering (RE) and compares the two rounds:
 
-- **Round 1** — data collection Nov 2024–Mar 2025. Originally reported on
-  its own in *"Opportunities and Limitations of GenAI in RE: Viewpoints from
-  Practice"* (REFSQ 2026); that conference paper is now prior work this
-  journal extension builds on, not the primary citation for this repository
-  (see `CITATION.cff`). Dataset archived at Zenodo:
-  [10.5281/zenodo.18207273](https://doi.org/10.5281/zenodo.18207273)
-  (CC-BY-4.0).
-- **Round 2** — a second wave of responses collected for the journal
-  extension.
+- **Round 1** — data collected Nov 2024–Mar 2025, originally reported in
+  *"Opportunities and Limitations of GenAI in RE: Viewpoints from Practice"*
+  (REFSQ 2026, doi:10.1007/978-3-032-21423-2_22). The round-1 data and
+  codebook in this package are copies of the round-1 replication package:
+  [10.5281/zenodo.18207273](https://doi.org/10.5281/zenodo.18207273).
+- **Round 2** — data collected May 26–Aug 27, 2026, with the same
+  questionnaire plus two added questions.
 
-The survey was anonymous and collected no personal data (see the Construct
-Validity discussion in the round-1 paper); the response data is published
-as-is.
+<!-- NONANON-START -->
+The survey was run in collaboration with the IREB Special Interest Group on
+AI & RE (SIG #AIREB). See `CITATION.cff` for how to cite this package.
+<!-- NONANON-END -->
 
-## Layout
+## Contents
 
 ```
 data/
-├── round1/          raw export + questionnaire + supplementary materials
-│   └── free-form/   per-question exports of "Other"/comment free-text responses
-└── round2/          raw export
-    └── free-form/   per-question exports of "Other"/comment free-text responses
+├── README.md                 file-by-file description of the survey data
+├── round1/                   raw export, questionnaire, round-1 supplements
+│   └── free-form/            free-text answers, one Markdown file per question
+└── round2/                   raw export, questionnaire, inclusion flags
+    └── free-form/            free-text answers, one Markdown file per question
 codebook/
-└── round1/          qualitative coding schema (14 themes / 52 codes)
-src/genai_re_survey/ shared loading, schema-alignment, plotting, and report code
-notebooks/           01_round1_analysis / 02_round2_analysis / 03_comparison
-figures/             generated PDFs, one subfolder per notebook
+├── README.md                 structure of the coding spreadsheets
+├── round1/                   thematic coding of round 1 (14 themes / 52 codes)
+└── round2/                   thematic coding of round 2 (benefits and drawbacks)
+src/genai_re_survey/          loading, schema alignment, statistics, plotting
+notebooks/                    01_round1_analysis, 02_round2_analysis, 03_comparison
+figures/
+├── round1/, round2/          per-round figures
+└── comparison/               round-1 vs. round-2 figures and significance_tests.csv
 ```
 
-`src/genai_re_survey/schema.py` documents exactly how round 1 and round 2
-column names differ (a handful of reworded questions, three typo fixes, and
-LimeSurvey's per-question timing metadata in round 2) and how `loading.py`
-normalizes both to a shared vocabulary before any analysis code sees them.
+The figures in the article are the files in `figures/comparison/` with the
+same names. The test statistics reported in the article are in
+`figures/comparison/significance_tests.csv` (see below).
 
-`loading.py`'s module docstring documents the three response-level filters
-applied before any analysis (dropping fully-empty ghost responses, dropping
-respondents who only answered demographic questions, and dropping
-respondents with a purely academic background who are also early-career in
-RE) and the resulting sample sizes: round 1 150→130→109 raw→final
-respondents (unaffected by the third filter), round 2 102→75→72→66.
+## Data protection
+
+Both surveys were anonymous and asked for no personal data. One round-2
+respondent wrote an email address into the closing free-text question; we
+replaced it with `[email removed]` in every file. Apart from this, the
+response data is published as exported from LimeSurvey.
+
+## Data screening
+
+`src/genai_re_survey/loading.py` applies three exclusion criteria before any
+analysis (see the module docstring and the article's Data Screening section):
+
+1. Drop records without any answer (LimeSurvey creates a record as soon as
+   someone opens the survey link).
+2. Drop respondents who answered only background questions and no question
+   on RQ1–RQ4.
+3. Drop respondents who are affiliated with a university or research
+   organization *and* have no or less than two years of RE experience.
+
+| | Raw records | After 1 | After 2 | After 3 (analyzed) |
+|---|---|---|---|---|
+| Round 1 | 150 | 130 | 109 | 109 |
+| Round 2 | 102 | 75 | 72 | 66 |
+
+The REFSQ 2026 paper analyzed all 130 round-1 respondents who provided any
+data. Because this package applies the same screening to both rounds,
+round-1 numbers that depend on the sample size can differ from that paper.
+
+`schema.py` documents how the column names of the two exports differ (a few
+reworded questions, three typo fixes, and LimeSurvey's per-question timing
+columns in round 2) and how `loading.py` maps both to a shared vocabulary.
 
 ## Setup
 
-Requires [uv](https://docs.astral.sh/uv/) and Python >= 3.10 (developed and
-verified against 3.14).
+Requires [uv](https://docs.astral.sh/uv/) and Python >= 3.10 (verified with
+3.14). `uv.lock` pins the exact versions used.
 
 ```bash
 uv venv .venv
 uv pip install --python .venv -e ".[notebooks]"
 ```
 
-## Reproducing the figures
+## Reproducing the results
 
-Run the three notebooks in `notebooks/`, in order — each is a thin wrapper
-around `genai_re_survey.reports`:
+Run the three notebooks in `notebooks/` in order. Each notebook only loads
+the data and calls `genai_re_survey.reports`. To run them without opening
+Jupyter:
 
-- `01_round1_analysis.ipynb` reproduces round 1's RQ1-RQ4 figures and
-  underlying percentages from the REFSQ 2026 paper (`figures/round1/`).
-  Demographic figures/percentages do not match that paper exactly: they were
-  computed there on all 130 round-1 respondents who provided any data,
-  whereas this repository's demographic-only-response and academic/
-  early-career filters (see above) now also apply to round 1, leaving
-  n=109 — see `CITATION.cff`'s notes and the journal paper's Section 4.1
-  footnote for the reconciliation. RQ1-RQ4 percentages are unaffected since
-  none of round 1's excluded respondents answered any RQ1-RQ4 question.
-  Figures also no longer carry an in-image title (the paper's caption
-  provides it instead), so they aren't byte-identical to the versions
-  embedded in the published PDF even where the underlying data matches.
-- `02_round2_analysis.ipynb` runs the same analysis against round 2
+```bash
+MPLBACKEND=Agg .venv/bin/python -m nbconvert --to notebook --execute --inplace notebooks/0*.ipynb
+```
+
+- `01_round1_analysis.ipynb` — round-1 figures and percentages
+  (`figures/round1/`).
+- `02_round2_analysis.ipynb` — the same analysis for round 2
   (`figures/round2/`).
-- `03_comparison.ipynb` renders round-1-vs-round-2 paired/grouped figures,
-  tests every family of paired items for a significant round-to-round
-  difference, and prints a schema diff flagging anything unique to either
-  round (`figures/comparison/`).
+- `03_comparison.ipynb` — round-1 vs. round-2 figures, significance tests,
+  and a schema diff listing questions that exist in only one round
+  (`figures/comparison/`).
 
-### Significance testing
+Re-running the notebooks on this package reproduces all figures and
+`significance_tests.csv` exactly.
 
-`03_comparison.ipynb` also runs round-1-vs-round-2 significance testing via
-`genai_re_survey.stats`/`genai_re_survey.reports.compare_round_significance`:
-Fisher's exact test for Yes/No items (robust to the small/zero cell counts
-common at these sample sizes, unlike chi-square), Mann-Whitney U for ordinal
-items (5-point Likert usefulness/harmfulness ratings, experience-level
-scales), and Benjamini-Hochberg FDR correction applied *within* each family
-of related items (e.g. all prevention reasons together), not once globally.
-See `src/genai_re_survey/stats.py`'s module docstring for the full method.
+### Significance tests
 
-Significant items (q < 0.05) are marked bold with a trailing `*` directly on
-the comparison charts; every test's full numbers — n, effect size
-(odds ratio or rank-biserial r), p, and q — are written to
-`figures/comparison/significance_tests.csv`.
+`03_comparison.ipynb` tests every family of paired items for a difference
+between the rounds (`src/genai_re_survey/stats.py` documents the method):
 
-### Free-text export
+- Fisher's exact test for Yes/No and multi-select items, with the odds ratio
+  as effect size.
+- Mann-Whitney U test for ordinal items (5-point usefulness and harmfulness
+  ratings, experience levels), with the rank-biserial correlation as effect
+  size. "I don't know" answers are excluded.
+- Benjamini-Hochberg false discovery rate correction within each family of
+  related items (e.g., all prevention reasons), not across all tests.
+
+Items with q < 0.05 are marked with `*` on the comparison figures.
+`figures/comparison/significance_tests.csv` contains one row per test (168
+tests in 14 families):
+
+| Column | Meaning |
+|---|---|
+| `family` | group of related items; the FDR correction is applied within it |
+| `item` | answer option or rated task; ratings end in "(Usefulness)" or "(Harmfulness)" |
+| `n1`, `n2` | number of respondents in round 1 / round 2 who answered the item ("I don't know" excluded for ordinal items) |
+| `count1`, `count2` | number of respondents who selected the option (Fisher tests only) |
+| `pct1`, `pct2` | `count` as a percentage of `n` (Fisher tests only) |
+| `effect_size` | odds ratio (round 1 vs. round 2; < 1 means the share is higher in round 2) or rank-biserial r (> 0 means higher ratings in round 2) |
+| `effect_label` | `odds_ratio` or `rank_biserial_r` |
+| `p` | two-sided p-value |
+| `q` | Benjamini-Hochberg adjusted p-value within the family |
+| `significant` | `True` if q < 0.05 |
+
+### Free-text answers
 
 `genai_re_survey.reports.export_freetext_responses(df, round_name, outdir)`
-writes every substantive free-text question (both "Other" write-ins on
-closed questions and the separate comment boxes on the usage/training-
-interest/skills questions) to one Markdown file per question under
-`data/round{1,2}/free-form/`, tagging each response with its Response ID.
-The 15 files with enough responses for a genuine theme also carry a short
-"AI-generated summary" section appended by hand after generation, and
-round 2's `genai_tools_used.md` carries a hand-built tool-mention-frequency
-table; re-running `export_freetext_responses` overwrites the whole file and
-drops both, so they need to be re-added after any regeneration triggered by
-a change to the underlying data.
+writes the files in `data/round{1,2}/free-form/`: every "Other" write-in and
+every comment field, one Markdown file per question, each answer tagged with
+its Response ID. The qualitative coding in `codebook/` refers to the same
+Response IDs.
 
-## Citation
+## License
 
-See `CITATION.cff`. Code is MIT-licensed (`LICENSE`); survey data is
-CC-BY-4.0 (`DATA_LICENSE`), matching the round-1 Zenodo deposit.
+Code (`src/`, `notebooks/`) is licensed under the MIT License (`LICENSE`).
+Data (`data/`, `codebook/`) and figures are licensed under CC BY 4.0
+(`DATA_LICENSE`), like the round-1 package.

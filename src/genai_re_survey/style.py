@@ -1,7 +1,7 @@
 import matplotlib as mpl
 
 
-# If you also use seaborn elsewhere, you can still apply this rc setup.
+# Matplotlib rc setup shared by all figures.
 def apply_paper_style(
     font_family="STIXGeneral",
     title_size=16,

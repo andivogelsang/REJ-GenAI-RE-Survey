@@ -60,7 +60,3 @@
 > **[147]** ability to persevere with checking ai's output for hallucinations
 
 > **[149]** AI will be a large part of his job, leveraging AI for RE /BA will be key differentiator.
-
-## AI-generated summary
-
-Round 2 echoes round 1's core themes -- prompt engineering, AI literacy, and the ability to detect hallucinations and critically validate AI output are the most frequently cited needed skills. Several respondents again describe a shift away from manual documentation toward higher-level tasks: business understanding, stakeholder communication, and decision-making, with domain expertise repeatedly named as what keeps requirements engineers relevant. A few round-2-specific responses go further and call for technical/programming skills to validate AI output programmatically, and for organizational/governance skills (bias detection, ethical AI use) alongside individual critical-thinking skills.

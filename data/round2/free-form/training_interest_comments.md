@@ -81,7 +81,3 @@
 ### Other comment
 
 > **[149]** An overview of tools and common use cases
-
-## AI-generated summary
-
-Round-2 training interests are more detailed and tool-oriented than round 1, with recurring requests for prompt engineering/design, generating and refining user stories and acceptance criteria (including Gherkin), and automated quality/consistency checks against standards like INCOSE/ISO. Several answers explicitly ask for traceability and impact-analysis support in requirements management, and one respondent (repeating "urgent need" across every activity) also asked for a general overview of available tools and use cases. Compared to round 1, requests skew toward integrating AI into structured, standards-based RE workflows rather than general how-to guidance.

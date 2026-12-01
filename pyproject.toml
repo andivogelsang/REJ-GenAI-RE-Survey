@@ -1,15 +1,15 @@
 [project]
 name = "genai-re-survey"
 version = "0.1.0"
-description = "Analysis package for the GenAI-in-RE practitioner survey (REFSQ 2026 + journal extension)"
+description = "Analysis package for the two-round GenAI-in-RE practitioner survey"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
 dependencies = [
     "pandas",
     "matplotlib",
-    "seaborn",
     "scipy",
+    "openpyxl",
 ]
 
 [project.optional-dependencies]
@@ -18,7 +18,8 @@ notebooks = [
     "ipykernel",
 ]
 dev = [
-    "openpyxl",
+    # only for tools/build_review_package.py (PDF redaction)
+    "pymupdf>=1.24,<2",
 ]
 
 [build-system]

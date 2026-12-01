@@ -370,34 +370,44 @@ def _select_other_comment_column(df: pd.DataFrame, anchor: str) -> str | None:
     return None
 
 
-def _write_freetext_file(df: pd.DataFrame, columns: list[str], question: str, path: Path) -> int:
-    """Write one .txt file for one logical survey question (which may span
+def _write_freetext_file(df: pd.DataFrame, columns: list[str], question: str, path: Path,
+                         round_name: str) -> int:
+    """Write one Markdown file for one logical survey question (which may span
     several bracketed sub-item columns, e.g. one comment field per RE
-    activity). Returns the number of non-empty responses written, across
-    all sub-items, so callers can report a summary without re-reading files.
+    activity). Each response is a block quote tagged with its Response ID;
+    line breaks within a response become Markdown hard breaks. Returns the
+    number of non-empty responses written, across all sub-items, so callers
+    can report a summary without re-reading files.
     """
-    lines = [question, "=" * len(question), ""]
+    blocks = [f"# {question}"]
     n_written = 0
     for col in columns:
         non_empty = df[["Response ID", col]].dropna(subset=[col])
         if non_empty.empty:
             continue
         if len(columns) > 1 and schema.BRACKET_RE.search(col):
-            lines.append(f"--- {labels.label_from_brackets(col)} ---")
+            blocks.append(f"### {labels.label_from_brackets(col)}")
         for _, row in non_empty.iterrows():
-            lines.append(f"[{int(row['Response ID'])}] {row[col]}")
+            text = str(row[col]).replace("\r\n", "\n").replace("\r", "\n")
+            text_lines = [line.rstrip() for line in text.split("\n") if line.strip()]
+            quoted = [f"> **[{int(row['Response ID'])}]** {text_lines[0]}"]
+            quoted += [f"> {line}" for line in text_lines[1:]]
+            blocks.append("  \n".join(quoted))
             n_written += 1
-        lines.append("")
-    path.write_text("\n".join(lines), encoding="utf-8")
+    if n_written == 0:
+        round_label = round_name.replace("round", "round ")
+        content = f"# {question}\n*No responses were recorded for this question in {round_label}.*\n"
+    else:
+        content = "\n\n".join(blocks) + "\n"
+    path.write_text(content, encoding="utf-8")
     return n_written
 
 
 def export_freetext_responses(df: pd.DataFrame, round_name: str, outdir: str | Path) -> None:
     """Export every free-text response in the survey -- both "Other" write-ins
     attached to closed questions and the separate comment boxes attached to
-    the usage/training-interest/skills questions -- to one .txt file per
-    logical question, for manual review outside the notebooks/reports
-    pipeline (e.g. deciding what to quote in the paper).
+    the usage/training-interest/skills questions -- to one Markdown file per
+    logical question. This produces the files in data/round{1,2}/free-form/.
     """
     outdir = Path(outdir)
     outdir.mkdir(parents=True, exist_ok=True)
@@ -451,8 +461,8 @@ def export_freetext_responses(df: pd.DataFrame, round_name: str, outdir: str | P
     print(f"=== {round_name}: free-text export to {outdir} ===")
     for filename, question, cols in questions:
         cols = [c for c in cols if c]
-        n = _write_freetext_file(df, cols, question, outdir / f"{filename}.txt")
-        print(f"  {filename}.txt: {n} response(s)")
+        n = _write_freetext_file(df, cols, question, outdir / f"{filename}.md", round_name)
+        print(f"  {filename}.md: {n} response(s)")
 
 
 # ---------------------------------------------------------------------------

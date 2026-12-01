@@ -23,14 +23,10 @@
 > **[127]** I believe AI is quite useful for Requirements Engineering (RE), and that the skill set required will not change (but will become way more relevant). AI is a great accelerator, and understanding the domain of what you're using AI for (in this case, RE) is important to detect and correct hallucinations.  
 > It's also important to make sure the AI output is easy to read.
 
-> **[129]** How can we collaborate?   vittorio.dal_bianco@nokia.com
+> **[129]** How can we collaborate?   [email removed]
 
 > **[143]** Thank you for working on this important topic and helping requirement engineers to stay up to date.
 
 > **[147]** everything is harmful as well as helpful because humans can be lulled into not checking correctness of output
 
 > **[149]** There is an urgent need to create high quality RE for AI that can be applied for real life scenarios, I had more than 5 requests that i had to adopt an adhoc approach and not using a standard profesional content/ Body of knowledge
-
-## AI-generated summary
-
-Round-2 closing remarks are noticeably more substantive and forward-looking than round 1's, converging on a shared view that GenAI's value depends entirely on keeping a human "in charge" -- validating output, applying critical judgment, and preserving accountability -- rather than on the technology alone. A recurring, more specific theme is that RE itself needs to evolve toward producing clearer, more precise, machine-readable specifications so that AI-based development tools can use them effectively, with several respondents calling for more research and standardized guidance on this "RE for AI" direction. A few respondents also mention already-active organizational AI training efforts, and that requirements engineering's core value is growing rather than shrinking in an AI-supported development world.

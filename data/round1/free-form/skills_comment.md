@@ -14,7 +14,7 @@
 
 > **[76]** We will all be confronted with GenAI in our working environment and better be able to use it properly.
 
-> **[79]** Risk awareness and awareness in what can and Can't do AI.   
+> **[79]** Risk awareness and awareness in what can and Can't do AI.  
 > Sensibility that reviews need to to be done with the same mindset as before.  
 > More overview knowledge less detail accuracy. (Keep the context overview beeing less the writer)
 
@@ -75,7 +75,3 @@
 > **[177]** Promptation
 
 > **[179]** Until now, requirements engineers had to validate answers and information of human stakeholders "only". Now we have to validate the output of AI, too.
-
-## AI-generated summary
-
-Round-1 respondents converge strongly on two themes: prompt engineering as a core new skill, and a shift in emphasis from manually writing/documenting requirements toward critically validating, reviewing, and governing AI-generated output (including recognizing hallucinations and bias). Many answers frame this as requirements engineers moving up the value chain toward stakeholder communication, negotiation, and business/domain understanding, while AI absorbs routine drafting work. A recurring caveat is that human judgment and domain expertise must remain central and "in charge," with several respondents explicitly warning against over-reliance on AI output.

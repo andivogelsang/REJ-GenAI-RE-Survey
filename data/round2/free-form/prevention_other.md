@@ -23,7 +23,3 @@
 > **[147]** fear of my brain's atrophying
 
 > **[148]** Social acceptation of opaque methods
-
-## AI-generated summary
-
-Round-2 write-ins again emphasize organizational restrictions -- confidentiality/data-privacy constraints, explicit employer bans, and being limited to a single sanctioned tool (e.g., Copilot) that some found sub-optimal. Several respondents noted practical/contextual limitations, such as GenAI's lack of awareness of their specific working environment requiring frequent rewording, or simply not doing enough RE work to warrant using it. A couple of responses raise softer concerns -- fear of skill atrophy and social acceptance of "opaque" AI methods -- that weren't prominent in round 1.

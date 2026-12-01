@@ -27,7 +27,3 @@
 > **[181]** I don't think the skill set per se will change but parts of the tooling.
 
 > **[184]** I am not sure, if I filled it in correctly. Regarding usefulness I was not sure, if I should rate the potential or the current usefullness. Also I am not sure, what was really meant with "harmful".
-
-## AI-generated summary
-
-Several round-1 closing remarks are meta-feedback on the survey itself -- the questionnaire felt too long, and multiple respondents found the usefulness/harmfulness rating scale ambiguous or too context-dependent to answer meaningfully. Among substantive remarks, opinions vary from GenAI being "over-hyped" (but still useful with the right expectations) to more provocative questions about whether AI could eventually remove the need for explicit requirements altogether. Several respondents closed with general encouragement and thanks for the study rather than additional content.
