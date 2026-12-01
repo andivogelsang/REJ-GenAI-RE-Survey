@@ -91,7 +91,7 @@ the data and calls `genai_re_survey.reports`. To run them without opening
 Jupyter:
 
 ```bash
-MPLBACKEND=Agg .venv/bin/python -m nbconvert --to notebook --execute --inplace notebooks/0*.ipynb
+.venv/bin/python -m nbconvert --to notebook --execute --inplace notebooks/0*.ipynb
 ```
 
 - `01_round1_analysis.ipynb` — round-1 figures and percentages
