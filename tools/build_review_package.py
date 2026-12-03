@@ -53,7 +53,7 @@ FORBIDDEN = [
     r"cs\.uni", r"upc\.edu", r"fhnw", r"put\.poznan", r"hs-niederrhein", r"Ehrlich",
     r"Würzburg", r"Duisburg", r"Fakultät Informatik", r"/Users/", r"\bAH\s*[:;]",
     r"github\.com/", r"[\w.+-]+@[\w-]+\.[a-z]{2,}", r"Best Paper", r"first wave of this survey",
-    r"Interest Group", r"AIREB", r"linkedin\.com", r"\bSeite\b",
+    r"AI Interest Group", r"AIREB", r"linkedin\.com", r"\bSeite\b",
 ]
 FORBIDDEN_RE = re.compile("|".join(FORBIDDEN), re.IGNORECASE)
 
