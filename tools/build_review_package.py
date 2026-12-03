@@ -23,9 +23,10 @@ What it changes, compared to the repository:
 - .xlsx: clears the document properties, deletes cell comments, and replaces
   coder initials in cell notes (e.g., "AH:") with "Coder note:".
 - Questionnaire PDFs: redacts the contact persons, their email addresses, the
-  faculty name, the LimeSurvey server URL, and the paragraph of the round-2
-  introduction that refers to the team's round-1 paper; clears the PDF
-  metadata.
+  faculty name, the LimeSurvey server URL, the name of the interest group,
+  the newsletter invitation, the German page footers, and the paragraph of
+  the round-2 introduction that refers to the team's round-1 paper; deletes
+  all clickable links; clears the PDF metadata.
 """
 
 from __future__ import annotations
@@ -52,6 +53,7 @@ FORBIDDEN = [
     r"cs\.uni", r"upc\.edu", r"fhnw", r"put\.poznan", r"hs-niederrhein", r"Ehrlich",
     r"Würzburg", r"Duisburg", r"Fakultät Informatik", r"/Users/", r"\bAH\s*[:;]",
     r"github\.com/", r"[\w.+-]+@[\w-]+\.[a-z]{2,}", r"Best Paper", r"first wave of this survey",
+    r"Interest Group", r"AIREB", r"linkedin\.com", r"\bSeite\b",
 ]
 FORBIDDEN_RE = re.compile("|".join(FORBIDDEN), re.IGNORECASE)
 
@@ -62,12 +64,17 @@ CODER_NOTE_RE = re.compile(r"^\s*(AH|AV|XF|AnH|AHe|SK|AR|SF)\s*[:;]\s*")
 PDF_REDACT_STRINGS = [
     "Anne Hess", "Andreas Vogelsang", "anne.hess@thws.de",
     "andreas.vogelsang@uni-due.de", "vogelsang@cs.uni-koeln.de",
+    "the IREB AI Interest Group",
 ]
 PDF_REDACT_LINE_RE = re.compile(
     r"limesurvey\.|Fakultät Informatik"
     # Round-2 introduction: says that round 1 was conducted by the same team.
     r"|first wave of this survey between|findings contributed to a research paper"
-    r"|Award at REFSQ|survey builds on these insights",
+    r"|Award at REFSQ|survey builds on these insights"
+    # Closing page: invitation to the group's newsletter.
+    r"|subscribe to our|linkedin\.com/newsletters"
+    # Page footer of the German browser printout ("Seite 1 von 28").
+    r"|^Seite \d+ von \d+$",
     re.IGNORECASE)
 
 LICENSE_NAMES_RE = re.compile(r"^(Copyright \(c\) \d{4}) .*$", re.MULTILINE)
@@ -160,6 +167,10 @@ def anonymize_pdf(path: Path) -> None:
                 if PDF_REDACT_LINE_RE.search(text):
                     page.add_redact_annot(pymupdf.Rect(line["bbox"]), fill=(0, 0, 0))
         page.apply_redactions(images=pymupdf.PDF_REDACT_IMAGE_NONE)
+        # Clickable links survive text redaction; they point to the survey
+        # server and the group's newsletter. Remove all of them.
+        for link in page.get_links():
+            page.delete_link(link)
     doc.set_metadata({})
     doc.del_xml_metadata()
     tmp = path.with_suffix(".tmp.pdf")
@@ -190,6 +201,8 @@ def scan(root: Path) -> list[str]:
             check(f"{rel}[metadata]", " ".join(str(v) for v in doc.metadata.values()))
             check(f"{rel}[xmp]", doc.get_xml_metadata())
             check(rel, "\n".join(page.get_text() for page in doc))
+            check(f"{rel}[links]", " ".join(link.get("uri", "") or "" for page in doc
+                                             for link in page.get_links()))
             doc.close()
         elif path.suffix == ".ipynb":
             # Skip base64-encoded images; they produce random false positives.
